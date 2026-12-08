@@ -1,6 +1,12 @@
 
 # GMT 352 – Final Project: Urban Green Space Accessibility & Environmental Monitoring System (Ankara)
 
+* **Student:** Yiğit Hasan Demirhan
+* **Student ID:** 2230674046
+* **Department:** Department of Geomatics Engineering, Hacettepe University
+* **Course:** GMT 352 – Geographical Information Systems
+* **Instructor:** Dr. Berk Anbaroğlu
+
 ## 1. UN Sustainable Development Goals (SDG) Linkage & Problem Definition
 Rapid urbanization in metropolitan areas such as Ankara leads to unequal access to public green spaces and intensifies the Urban Heat Island (UHI) effect. Decision-makers often lack an integrated geospatial system that simultaneously tracks green space accessibility, microclimatic conditions, and citizen feedback.
 
