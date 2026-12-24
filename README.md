@@ -272,3 +272,15 @@ stateDiagram-v2
     Resolved --> Assigned : issue persists (reopened)
     Closed --> [*]
 ```
+
+
+---
+
+## 8. Literature Integration (Scopus-Indexed Paper)
+* **Reference:** *Green Urban Public Spaces Accessibility: A Spatial Analysis for the Urban Area of the 14 Italian Metropolitan Cities Based on SDG Methodology*, published in **Land** (MDPI, Scopus-indexed), Vol. 13, Issue 12, Article 2174, 2024.
+* **Key Findings:** The study evaluates UN SDG Indicator 11.7.1 across 14 metropolitan cities using open-source spatial data (OpenStreetMap) and GIS proximity analysis. It highlights that OpenStreetMap is a recommended open data source for identifying public green spaces when official ownership cadastres are incomplete, and applies walking-distance thresholds of **300 m** (IUCN 3-30-300 rule) and **400 m** (UN SDG 11.7.1 metadata) to measure equitable access.
+* **Utilization in Our System Design:**
+  1. **Data Source Selection:** Following the paper's methodology, real-world park polygons for Ankara (Yenimahalle/Çankaya) were extracted from OpenStreetMap (`leisure=park`) and integrated into our PostGIS database (`osm_ankara_parks`) in **EPSG:5255**.
+  2. **Spatial Query Thresholds:** Our accessibility query (`Query 2` using `ST_DWithin`) directly adopts the **300 m walking threshold** referenced in the paper to identify underserved neighborhoods.
+  3. **Inclusiveness Attributes:** To address the paper's emphasis on safe and inclusive public spaces under SDG 11.7, we added `wheelchair_access` and `has_lighting` attributes to our `green_space` entity.
+
