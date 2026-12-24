@@ -55,3 +55,220 @@ The mini-world represents the urban green space management and environmental mon
 * **NFR-2 (Privacy & Security):** User contact details in citizen reports must be restricted to authorized municipal roles and anonymized in analytical exports.
 * **NFR-3 (Scalability):** The database schema must handle at least 200+ records per table efficiently using spatial indexing (GiST).
 * **NFR-4 (Interoperability):** The database must be compatible with open-source GIS software (QGIS) and standard spatial formats (GeoJSON, Shapefile).
+
+---
+
+## 5. Stakeholders (Actors) & System Usage (Requirements – II)
+* **Urban Planners & Municipal Decision-Makers:** Use spatial queries and SDG 11.7.1 metrics to identify underserved neighborhoods (beyond a 300 m walking distance to parks) and prioritize new green space investments.
+* **Environmental Engineers / Analysts:** Monitor time-series sensor data (temperature, humidity, PM2.5) to detect Urban Heat Island (UHI) hotspots and air quality anomalies.
+* **Citizens (Residents):** Submit georeferenced reports about park conditions (e.g., broken lighting, irrigation issues, waste) and check nearby park accessibility features.
+* **Maintenance Teams:** Receive assigned citizen reports, update repair statuses, and log completed maintenance tasks in specific green spaces.
+* **System / GIS Administrator:** Manages spatial database integrity (SRID consistency, GiST indexing), user roles, and KVKK/GDPR data anonymization rules.
+
+---
+
+## 6. Entity-Relationship (ER) Diagram
+The database consists of **6 core entities** (exceeding the minimum requirement of 5 entities) designed for PostgreSQL/PostGIS:
+
+```mermaid
+erDiagram
+    NEIGHBORHOOD {
+        int neighborhood_id PK
+        varchar name
+        varchar district
+        int population
+        geometry geom "Polygon (EPSG:5255)"
+    }
+    GREEN_SPACE {
+        int park_id PK
+        int neighborhood_id FK
+        varchar name
+        varchar park_type
+        boolean wheelchair_access
+        boolean has_lighting
+        geometry geom "Polygon (EPSG:5255)"
+    }
+    ENVIRONMENTAL_SENSOR {
+        int sensor_id PK
+        int park_id FK
+        varchar sensor_model
+        varchar status
+        date install_date
+        geometry geom "Point (EPSG:5255)"
+    }
+    SENSOR_READING {
+        int reading_id PK
+        int sensor_id FK
+        timestamp recorded_at
+        float temperature_c
+        float humidity_pct
+        float pm25_ugm3
+    }
+    CITIZEN_REPORT {
+        int report_id PK
+        int park_id FK
+        int team_id FK
+        varchar issue_type
+        varchar status
+        timestamp reported_at
+        varchar citizen_hash "Anonymized ID (KVKK)"
+        geometry geom "Point (EPSG:5255)"
+    }
+    MAINTENANCE_TEAM {
+        int team_id PK
+        varchar team_name
+        varchar specialization
+        varchar contact_unit
+    }
+
+    NEIGHBORHOOD ||--o{ GREEN_SPACE : "contains"
+    GREEN_SPACE ||--o{ ENVIRONMENTAL_SENSOR : "hosts"
+    ENVIRONMENTAL_SENSOR ||--o{ SENSOR_READING : "generates"
+    GREEN_SPACE ||--o{ CITIZEN_REPORT : "receives"
+    MAINTENANCE_TEAM ||--o{ CITIZEN_REPORT : "resolves"
+```
+
+---
+
+## 7. UML Design Diagrams
+
+### 7.1 Class Diagram
+Illustrates the static structure of the system, including **Association**, **Aggregation**, and **Inheritance** (`AirQualitySensor` and `WeatherSensor` inherit from `EnvironmentalSensor`).
+
+```mermaid
+classDiagram
+    class Neighborhood {
+        -int neighborhood_id
+        -String name
+        -String district
+        -int population
+        -Geometry geom
+        +calcGreenSpacePerCapita() float
+        +getUnderservedArea() Geometry
+    }
+
+    class GreenSpace {
+        -int park_id
+        -String name
+        -String park_type
+        -boolean wheelchair_access
+        -boolean has_lighting
+        -Geometry geom
+        +calcAreaSqm() float
+        +getBufferZone(int meters) Geometry
+    }
+
+    class EnvironmentalSensor {
+        <<abstract>>
+        -int sensor_id
+        -String sensor_model
+        -String status
+        -Date install_date
+        -Geometry geom
+        +checkCalibration() boolean
+        +recordReading() SensorReading
+    }
+
+    class AirQualitySensor {
+        -float pm25_threshold
+        +detectPollutionSpike() boolean
+    }
+
+    class WeatherSensor {
+        -float heat_threshold_c
+        +detectHeatIsland() boolean
+    }
+
+    class SensorReading {
+        -int reading_id
+        -Timestamp recorded_at
+        -float temperature_c
+        -float humidity_pct
+        -float pm25_ugm3
+        +isAnomaly() boolean
+    }
+
+    class CitizenReport {
+        -int report_id
+        -String issue_type
+        -String status
+        -Timestamp reported_at
+        -String citizen_hash
+        -Geometry geom
+        +updateStatus(String newStatus) void
+    }
+
+    class MaintenanceTeam {
+        -int team_id
+        -String team_name
+        -String specialization
+        +assignReport(CitizenReport r) void
+        +resolveReport(int report_id) void
+    }
+
+    Neighborhood "1" -- "0..*" GreenSpace : contains
+    GreenSpace "1" o-- "0..*" EnvironmentalSensor : hosts
+    EnvironmentalSensor <|-- AirQualitySensor : is-a
+    EnvironmentalSensor <|-- WeatherSensor : is-a
+    EnvironmentalSensor "1" -- "0..*" SensorReading : generates
+    GreenSpace "1" -- "0..*" CitizenReport : receives
+    MaintenanceTeam "1" -- "0..*" CitizenReport : resolves
+```
+
+### 7.2 Use-Case Diagram
+Describes the functional interactions between stakeholders (actors) and the geospatial system, including `<<include>>` and `<<extend>>` relationships.
+
+```mermaid
+flowchart LR
+    Citizen([Citizen])
+    Planner([Urban Planner])
+    Analyst([Environmental Analyst])
+    Team([Maintenance Team])
+    Admin([GIS Admin])
+
+    subgraph System [Urban Green Space & Environmental Monitoring System]
+        UC1(Submit Citizen Report)
+        UC2(Anonymize User ID - KVKK)
+        UC3(Attach Geo-Location)
+        UC4(Query Park Accessibility / SDG 11.7.1)
+        UC5(Monitor Sensor Readings)
+        UC6(Flag Environmental Anomaly)
+        UC7(Assign & Resolve Maintenance Task)
+        UC8(Validate Geometries & Manage DB)
+    end
+
+    Citizen --> UC1
+    Citizen --> UC4
+    UC1 -. "<<include>>" .-> UC2
+    UC1 -. "<<include>>" .-> UC3
+
+    Planner --> UC4
+    Analyst --> UC5
+    UC6 -. "<<extend>>" .-> UC5
+
+    Team --> UC7
+    Admin --> UC8
+```
+
+### 7.3 State-Machine Diagram (Citizen Report Lifecycle)
+Visualizes the permitted states, transitions, and triggering events for a `CitizenReport` object from submission to closure.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Submitted : citizen submits report
+
+    Submitted --> UnderReview : system validates geometry & anonymizes ID
+    UnderReview --> Rejected : duplicate or invalid location
+    Rejected --> [*]
+
+    UnderReview --> Assigned : manager assigns MaintenanceTeam
+    Assigned --> InProgress : team arrives on site
+
+    InProgress --> Resolved : repair completed & logged
+    InProgress --> Escalated : requires external equipment
+    Escalated --> InProgress : equipment provided
+
+    Resolved --> Closed : quality check passed
+    Resolved --> Assigned : issue persists (reopened)
+    Closed --> [*]
+```
